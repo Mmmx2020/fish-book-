@@ -24,7 +24,7 @@
                             <el-slider
                                 v-model.number="form.wordsPerPage"
                                 :min="5"
-                                :max="200"
+                                :max="400"
                                 :step="1"
                                 :marks="marksWordsTotal"
                                 @change="wordsPerPageChange"
@@ -158,8 +158,9 @@ export default {
                     label: this.$createElement('strong', '推荐40'),
                 },
                 100: '100',
-                150: '150',
                 200: '200',
+                300: '300',
+                400: '400',
             },
             currentIndex: '',
             form: {

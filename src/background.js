@@ -97,6 +97,7 @@ function createReadWindow() {
         webPreferences: {
             nodeIntegration: true,
             contextIsolation: false,
+            enableRemoteModule: true,
         },
         modal: false,
     });

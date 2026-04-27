@@ -51,6 +51,9 @@
                         <div class="progress" v-if="item.bookProgress">
                             已读 {{ item.bookProgress }}%
                         </div>
+                        <div class="chapter-btn" @click.stop="showChapterList(item)">
+                            章节
+                        </div>
                     </div>
                 </div>
             </div>
@@ -69,6 +72,33 @@
                 </div>
             </div>
         </el-dialog>
+        <el-dialog :visible.sync="chapterDialogVisible" title="章节列表" width="400px">
+            <el-input
+                v-model="searchKeyword"
+                placeholder="搜索章节"
+                @input="handleChapterSearch"
+                clearable
+            >
+                <el-button
+                    slot="append"
+                    icon="el-icon-search"
+                    @click="handleChapterSearch"
+                ></el-button>
+            </el-input>
+            <div class="chapter-list" v-if="chapters.length > 0">
+                <div
+                    v-for="(chapter, index) in filteredChapters"
+                    :key="index"
+                    class="chapter-item"
+                    @click="jumpToChapter(index)"
+                >
+                    {{ chapter.title }}
+                </div>
+            </div>
+            <div v-else class="no-chapters">
+                未找到章节
+            </div>
+        </el-dialog>
     </div>
 </template>
 
@@ -80,6 +110,7 @@ export default {
     data() {
         return {
             tipDialogVisible: false,
+            chapterDialogVisible: false,
             loading: true,
             currentBookName: '',
             books: [
@@ -91,6 +122,9 @@ export default {
             rows: [],
             activeItem: null,
             booksInfo: [],
+            currentBook: null,
+            chapters: [],
+            searchKeyword: '',
         };
     },
     mounted() {
@@ -99,6 +133,16 @@ export default {
         ipcRenderer.on('readFilesError', (event, err) => {
             console.error(err);
         });
+    },
+    computed: {
+        filteredChapters() {
+            if (!this.searchKeyword) {
+                return this.chapters;
+            }
+            return this.chapters.filter(chapter => 
+                chapter.title.includes(this.searchKeyword)
+            );
+        },
     },
     methods: {
         async refreshInit() {
@@ -225,6 +269,47 @@ export default {
         openFolder() {
             ipcRenderer.invoke('open-books-folder');
         },
+        async showChapterList(book) {
+            this.currentBook = book;
+            try {
+                const chapters = await ipcRenderer.invoke('extract-chapters', book.name);
+                this.chapters = chapters;
+                this.searchKeyword = '';
+                this.chapterDialogVisible = true;
+            } catch (error) {
+                console.error('加载章节失败:', error);
+            }
+        },
+        async handleChapterSearch() {
+            // 搜索逻辑在计算属性中处理
+        },
+        async jumpToChapter(index) {
+            if (!this.currentBook) return;
+            
+            try {
+                // 先设置当前书籍
+                await setSysConfig('currentBookName', this.currentBook.name);
+                await setSysConfig('time', new Date().getTime());
+                this.currentBookName = this.currentBook.name;
+                
+                // 跳转到指定章节
+                const startPosition = await ipcRenderer.invoke('jump-to-chapter', this.currentBook.name, index);
+                
+                // 更新书籍信息
+                let booksInfo = await getSysConfig('booksInfo');
+                const bookInfo = booksInfo.find(book => book.bookName === this.currentBook.name);
+                if (bookInfo) {
+                    bookInfo.start = startPosition;
+                    await setSysConfig('booksInfo', booksInfo);
+                }
+                
+                // 显示阅读窗口
+                ipcRenderer.send('show-read-win');
+                this.chapterDialogVisible = false;
+            } catch (error) {
+                console.error('跳转到章节失败:', error);
+            }
+        },
     },
 };
 </script>
@@ -294,6 +379,9 @@ export default {
     .progress {
         display: block;
     }
+    .chapter-btn {
+        display: block;
+    }
 }
 
 .info {
@@ -344,5 +432,40 @@ export default {
     button {
         margin: 0 auto;
     }
+}
+.chapter-btn {
+    position: absolute;
+    bottom: 10px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 12px;
+    color: #fff;
+    background-color: rgba(0, 0, 0, 0.5);
+    padding: 4px;
+    border-radius: 4px;
+    cursor: pointer;
+    display: none;
+    &:hover {
+        background-color: rgba(0, 0, 0, 0.7);
+    }
+}
+.chapter-list {
+    max-height: 300px;
+    overflow-y: auto;
+    margin-top: 15px;
+}
+.chapter-item {
+    padding: 10px;
+    cursor: pointer;
+    border-bottom: 1px solid #f0f0f0;
+    &:hover {
+        background-color: #f5f7fa;
+    }
+}
+.no-chapters {
+    padding: 30px;
+    text-align: center;
+    color: #999;
 }
 </style>
