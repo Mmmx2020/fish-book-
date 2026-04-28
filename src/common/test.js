@@ -34,7 +34,7 @@ function readBuffer(filePath) {
 }
 
 async function test() {
-    const content = await readFile('../../books/《我的师傅每到大限才突破》.txt', {
+    const content = await readFile('c:\\Users\\HJZC-1\\Desktop\\MP3\\fish-book\\books\\说明文档.txt', {
         start: 0,
         end: 12,
     });
